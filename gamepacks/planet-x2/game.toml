@@ -1,0 +1,55 @@
+# Planet X2 game pack for Breadbin-6502 (format: external/breadbin-6502/docs/gamepack.md).
+# Verified against the owner's disk image "Planet-X2.D64".
+id    = "planet-x2"
+title = "Planet X2"
+media = "disk"
+# NTSC: made in the USA for 60 Hz machines; --pal switches. Not yet compared by the owner.
+video_standard = "NTSC"
+sid_model      = "6581"
+joystick_port  = 2            # unused: the game is played entirely on the keyboard
+min_launcher_version = "0.10.0"   # unbound actions, cursor keys for pads, drive = "required"
+# The game calls into the original KERNAL ($F142, inside GETIN) to read keys, and with the
+# bundled Open ROMs the map never loads. The launcher asks for real ROMs.
+system_roms = "original"
+
+[rom]
+known_sha1 = [
+    "d904c82735a2763be5d11999fe6ccaf20669b3f0",   # Planet-X2.D64 (sector data)
+]
+
+[load]
+# The program and its parts load with plain LOADs (fast loading serves them instantly),
+# but each map is a SEQ file read with OPEN/GET, which needs the emulated 1541.
+drive = "required"
+
+# Keyboard game: the arrow keys and space bar must type on the C64, so no joystick.
+[input.default]
+up    = []
+down  = []
+left  = []
+right = []
+fire  = []
+
+# Gamepad players get the keys the game needs (keyboard players type them directly).
+# F6 (bridge, in the build menu) and the unit number keys stay keyboard-only.
+[input.c64_keys]
+CrsrUp    = ["Gamepad_Up", "Gamepad_LStick_Up"]         # move / browse
+CrsrDown  = ["Gamepad_Down", "Gamepad_LStick_Down"]
+CrsrLeft  = ["Gamepad_Left", "Gamepad_LStick_Left"]
+CrsrRight = ["Gamepad_Right", "Gamepad_LStick_Right"]
+Return    = "Gamepad_A"       # browse the map, select what's under the cursor
+LeftArrow = "Gamepad_B"       # cancel
+Space     = "Gamepad_X"       # fire (tank)
+F1        = "Gamepad_Y"       # option 1 (build, ...)
+F2        = "Gamepad_LStick"  # option 2
+F3        = "Gamepad_LT"      # option 3
+F4        = "Gamepad_RStick"  # option 4
+F5        = "Gamepad_RT"      # option 5
+F7        = "Gamepad_Back"    # option 7 (drop off, ...)
+Minus     = "Gamepad_LB"      # previous building
+Plus      = "Gamepad_RB"      # next building
+
+[video]
+default_scale = 3
+crop_border   = true          # nothing is drawn in the border
+palette       = "colodore"
