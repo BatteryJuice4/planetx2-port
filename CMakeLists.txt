@@ -95,7 +95,7 @@ if(PLANETX2_RECOMP)
     endforeach()
     add_custom_command(OUTPUT ${_outputs}
         COMMAND ${_tool} gen --coverage "${_cov}" --shards ${_shards} -o ${_gen}
-        DEPENDS planetx2_recomp_tool "${_cov}"
+        DEPENDS planetx2_recomp_tool ${_tool} "${_cov}"
         COMMENT "Recompiling the code in your Planet X2 coverage map to C (breadbin-recomp)"
         VERBATIM)
     add_custom_target(planetx2_recomp_generate DEPENDS ${_outputs})
