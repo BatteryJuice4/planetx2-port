@@ -25,20 +25,40 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 # A disk game has no ROM to analyse: the code comes from a coverage map of your copy
 # (which opcodes ran where), made by the launcher. See README.md.
 option(PLANETX2_RECOMP "Build in recompiled code generated from a coverage map of your Planet X2 disk (personal builds only)" OFF)
-set(PLANETX2_COVERAGE "" CACHE FILEPATH "Coverage map of your disk (<sha1>.bbcov), needed by PLANETX2_RECOMP")
+set(PLANETX2_COVERAGE "" CACHE FILEPATH "Coverage map of your disk (<sha1>.bbcov); default: the one \"Record code\" keeps in your config folder")
 if(PLANETX2_RECOMP)
     set(PLANETX2_RECOMP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/breadbin-recomp)
     if(NOT EXISTS ${PLANETX2_RECOMP_DIR}/CMakeLists.txt)
         message(FATAL_ERROR "The breadbin-recomp submodule is missing. Run:\n  git submodule update --init --recursive")
     endif()
-    if(NOT PLANETX2_COVERAGE OR NOT EXISTS "${PLANETX2_COVERAGE}")
-        message(FATAL_ERROR "PLANETX2_RECOMP needs a coverage map: -DPLANETX2_COVERAGE=/path/to/<sha1>.bbcov")
+    set(_cov "${PLANETX2_COVERAGE}")
+    if(NOT _cov)
+        # Where the launcher's "Record code" setting keeps it (platform_coverage_dir()),
+        # for the known disk.
+        file(READ ${PLANETX2_GAMEPACK_DIR}/game.toml _toml)
+        string(REGEX MATCH "known_sha1[ \t]*=[ \t]*\\[[^\"]*\"([0-9a-f]+)\"" _ "${_toml}")
+        set(_sha1 "${CMAKE_MATCH_1}")
+        if(WIN32)
+            set(_cfg "$ENV{APPDATA}/breadbin-6502")
+        elseif(APPLE)
+            set(_cfg "$ENV{HOME}/Library/Application Support/breadbin-6502")
+        elseif(NOT "$ENV{XDG_CONFIG_HOME}" STREQUAL "")
+            set(_cfg "$ENV{XDG_CONFIG_HOME}/breadbin-6502")
+        else()
+            set(_cfg "$ENV{HOME}/.config/breadbin-6502")
+        endif()
+        set(_cov "${_cfg}/coverage/${_sha1}.bbcov")
+    endif()
+    if(NOT EXISTS "${_cov}")
+        message(FATAL_ERROR "PLANETX2_RECOMP needs a coverage map of your disk, and there's none at\n"
+                            "  ${_cov}\n"
+                            "Play a while with \"Record code\" on (ROM tab), or pass -DPLANETX2_COVERAGE=/path/to/<sha1>.bbcov")
     endif()
     # The map names the disk it was recorded from: warn if it isn't a known copy.
-    file(STRINGS "${PLANETX2_COVERAGE}" _cov_lines LIMIT_COUNT 2 LIMIT_INPUT 64)
+    file(STRINGS "${_cov}" _cov_lines LIMIT_COUNT 2 LIMIT_INPUT 64)
     list(LENGTH _cov_lines _n)
     if(_n LESS 2)
-        message(FATAL_ERROR "${PLANETX2_COVERAGE} isn't a coverage map (.bbcov)")
+        message(FATAL_ERROR "${_cov} isn't a coverage map (.bbcov)")
     endif()
     list(GET _cov_lines 1 _cov_sha1)
     file(READ ${PLANETX2_GAMEPACK_DIR}/game.toml _toml)
@@ -74,15 +94,15 @@ if(PLANETX2_RECOMP)
         list(APPEND _outputs ${_gen}/shard_00${i}.c)
     endforeach()
     add_custom_command(OUTPUT ${_outputs}
-        COMMAND ${_tool} gen --coverage "${PLANETX2_COVERAGE}" --shards ${_shards} -o ${_gen}
-        DEPENDS planetx2_recomp_tool "${PLANETX2_COVERAGE}"
+        COMMAND ${_tool} gen --coverage "${_cov}" --shards ${_shards} -o ${_gen}
+        DEPENDS planetx2_recomp_tool "${_cov}"
         COMMENT "Recompiling the code in your Planet X2 coverage map to C (breadbin-recomp)"
         VERBATIM)
     add_custom_target(planetx2_recomp_generate DEPENDS ${_outputs})
     set(BB_RECOMP_SOURCES "${_outputs}" CACHE STRING "" FORCE)
     set(BB_RECOMP_INCLUDE ${PLANETX2_RECOMP_DIR}/runtime CACHE PATH "" FORCE)
     set(BB_RECOMP_DEPENDS planetx2_recomp_generate CACHE STRING "" FORCE)
-    message(STATUS "Planet X2: recompiled code from ${PLANETX2_COVERAGE} (personal build: don't distribute it)")
+    message(STATUS "Planet X2: recompiled code from ${_cov} (personal build: don't distribute it)")
 else()
     set(BB_RECOMP_SOURCES "" CACHE STRING "" FORCE)
     set(BB_RECOMP_DEPENDS "" CACHE STRING "" FORCE)

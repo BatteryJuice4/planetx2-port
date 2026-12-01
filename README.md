@@ -107,17 +107,26 @@ because most of the time goes to the emulated chips. Planet X2 is loaded from di
 there's no ROM to translate: first record which code your copy runs, then build from that
 map:
 
-```sh
-# play a while (merges into the map every session), or let random input play headless:
-./build/planet-x2 --coverage cov
-./build/planet-x2 --headless --frames 30000 --random-input 1 --coverage cov
-cmake -S . -B build-recomp -DCMAKE_BUILD_TYPE=Release -DPLANETX2_RECOMP=ON \
-      -DPLANETX2_COVERAGE=cov/d904c82735a2763be5d11999fe6ccaf20669b3f0.bbcov
-cmake --build build-recomp
-```
+1. In the game, open the menu (Esc), tick **Record code** on the ROM tab and play. The
+   map is kept in your config folder (`coverage/d904c827….bbcov`, next to `games/`) and
+   grows every session; it's saved every few minutes and when you quit.
+2. Build:
+
+   ```sh
+   cmake -S . -B build-recomp -DCMAKE_BUILD_TYPE=Release -DPLANETX2_RECOMP=ON
+   cmake --build build-recomp
+   ./build-recomp/planet-x2
+   ```
+
+   The build finds the map by itself (or pass `-DPLANETX2_COVERAGE=/path/to/map.bbcov`).
+   After playing more, `cmake --build build-recomp` again regenerates from the bigger map.
+
+Without playing, random input can make a first map:
+`./build/planet-x2 --headless --frames 30000 --random-input 1 --coverage DIR`.
 
 Code the map never saw is still emulated, so a bigger map only means more of it is
-compiled. The recompiled code is used only with the disk the map came from (switch it off
+compiled. Next to the map, `….txt` says what the last session ran and, in a recompiled
+build, which code still had to be emulated (it's in the map now: rebuild to compile it). The recompiled code is used only with the disk the map came from (switch it off
 with the "Recompiled code" box on the ROM tab, or `--core interp`). Such a build contains
 code derived from your copy of the game: don't share it (it has no packaging targets).
 
