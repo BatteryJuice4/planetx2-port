@@ -21,6 +21,73 @@ set(BB_PACKAGE_README ${CMAKE_CURRENT_SOURCE_DIR}/README.md CACHE FILEPATH "" FO
 # Put the executable at the top of the build folder.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+# ---- optional recompiled code (personal builds only) --------------------------
+# A disk game has no ROM to analyse: the code comes from a coverage map of your copy
+# (which opcodes ran where), made by the launcher. See README.md.
+option(PLANETX2_RECOMP "Build in recompiled code generated from a coverage map of your Planet X2 disk (personal builds only)" OFF)
+set(PLANETX2_COVERAGE "" CACHE FILEPATH "Coverage map of your disk (<sha1>.bbcov), needed by PLANETX2_RECOMP")
+if(PLANETX2_RECOMP)
+    set(PLANETX2_RECOMP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/breadbin-recomp)
+    if(NOT EXISTS ${PLANETX2_RECOMP_DIR}/CMakeLists.txt)
+        message(FATAL_ERROR "The breadbin-recomp submodule is missing. Run:\n  git submodule update --init --recursive")
+    endif()
+    if(NOT PLANETX2_COVERAGE OR NOT EXISTS "${PLANETX2_COVERAGE}")
+        message(FATAL_ERROR "PLANETX2_RECOMP needs a coverage map: -DPLANETX2_COVERAGE=/path/to/<sha1>.bbcov")
+    endif()
+    # The map names the disk it was recorded from: warn if it isn't a known copy.
+    file(STRINGS "${PLANETX2_COVERAGE}" _cov_lines LIMIT_COUNT 2 LIMIT_INPUT 64)
+    list(LENGTH _cov_lines _n)
+    if(_n LESS 2)
+        message(FATAL_ERROR "${PLANETX2_COVERAGE} isn't a coverage map (.bbcov)")
+    endif()
+    list(GET _cov_lines 1 _cov_sha1)
+    file(READ ${PLANETX2_GAMEPACK_DIR}/game.toml _toml)
+    string(FIND "${_toml}" "\"${_cov_sha1}\"" _known)
+    if(_known EQUAL -1)
+        message(WARNING "The coverage map is for disk ${_cov_sha1}, which isn't a known copy of Planet X2. "
+                        "The recompiled code will only run with that disk.")
+    endif()
+    # The generator is a host tool: build it on its own (no clash with the launcher's targets).
+    if(POLICY CMP0225)
+        cmake_policy(SET CMP0225 NEW)   # install prefix of the tool build (it installs nothing)
+    endif()
+    include(ExternalProject)
+    set(_tool_dir ${CMAKE_CURRENT_BINARY_DIR}/breadbin-recomp-tool)
+    set(_tool ${_tool_dir}/bin/breadbin-recomp${CMAKE_EXECUTABLE_SUFFIX})
+    ExternalProject_Add(planetx2_recomp_tool
+        SOURCE_DIR ${PLANETX2_RECOMP_DIR}
+        BINARY_DIR ${_tool_dir}
+        CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DRECOMP_BUILD_TESTS=OFF
+                   -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${_tool_dir}/bin
+                   -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${_tool_dir}/bin
+        BUILD_COMMAND ${CMAKE_COMMAND} --build ${_tool_dir} --config Release --target breadbin-recomp
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS ${_tool}
+        BUILD_ALWAYS ON)
+    # Fixed shard count, so the file list is known when configuring. The launcher runs
+    # the code only while the disk the map was recorded from is inserted.
+    set(_gen ${CMAKE_CURRENT_BINARY_DIR}/generated)
+    set(_shards 8)
+    set(_outputs ${_gen}/program.c)
+    math(EXPR _last "${_shards} - 1")
+    foreach(i RANGE ${_last})
+        list(APPEND _outputs ${_gen}/shard_00${i}.c)
+    endforeach()
+    add_custom_command(OUTPUT ${_outputs}
+        COMMAND ${_tool} gen --coverage "${PLANETX2_COVERAGE}" --shards ${_shards} -o ${_gen}
+        DEPENDS planetx2_recomp_tool "${PLANETX2_COVERAGE}"
+        COMMENT "Recompiling the code in your Planet X2 coverage map to C (breadbin-recomp)"
+        VERBATIM)
+    add_custom_target(planetx2_recomp_generate DEPENDS ${_outputs})
+    set(BB_RECOMP_SOURCES "${_outputs}" CACHE STRING "" FORCE)
+    set(BB_RECOMP_INCLUDE ${PLANETX2_RECOMP_DIR}/runtime CACHE PATH "" FORCE)
+    set(BB_RECOMP_DEPENDS planetx2_recomp_generate CACHE STRING "" FORCE)
+    message(STATUS "Planet X2: recompiled code from ${PLANETX2_COVERAGE} (personal build: don't distribute it)")
+else()
+    set(BB_RECOMP_SOURCES "" CACHE STRING "" FORCE)
+    set(BB_RECOMP_DEPENDS "" CACHE STRING "" FORCE)
+endif()
+
 add_subdirectory(${PLANETX2_LAUNCHER_DIR} breadbin-6502)
 
 # Refuse to build against a launcher older than the game pack requires.

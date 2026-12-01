@@ -57,6 +57,11 @@ The game is played on the keyboard; the game's manual has the full list.
 F6 and the unit number keys are keyboard-only. Gamepad buttons can be changed in your
 settings file (`[input.c64_keys]`).
 
+The rest of the C64 keyboard works too: keys stay pressed while you hold them, Tab or
+Left Ctrl is the C64's CTRL and Left Alt its Commodore key. By default your keys type what
+is printed on them (Shift+2 gives `@` on a US keyboard). If you'd rather have keys where
+they sit on a real C64, choose **Keyboard: C64 layout** on the menu's Input tab.
+
 Known good disk:
 
 | File | SHA-1 of the disk data |
@@ -94,6 +99,28 @@ external/breadbin-6502/packaging/linux/make-appimage.sh build   # needs appimage
 
 CI builds them for version tags.
 
+### Recompiled build (optional, for yourself only)
+
+The launcher can run the game's 6502 code as C compiled into the executable instead of
+emulating the CPU. It plays the same (replays match frame for frame); the gain is small
+because most of the time goes to the emulated chips. Planet X2 is loaded from disk, so
+there's no ROM to translate: first record which code your copy runs, then build from that
+map:
+
+```sh
+# play a while (merges into the map every session), or let random input play headless:
+./build/planet-x2 --coverage cov
+./build/planet-x2 --headless --frames 30000 --random-input 1 --coverage cov
+cmake -S . -B build-recomp -DCMAKE_BUILD_TYPE=Release -DPLANETX2_RECOMP=ON \
+      -DPLANETX2_COVERAGE=cov/d904c82735a2763be5d11999fe6ccaf20669b3f0.bbcov
+cmake --build build-recomp
+```
+
+Code the map never saw is still emulated, so a bigger map only means more of it is
+compiled. The recompiled code is used only with the disk the map came from (switch it off
+with the "Recompiled code" box on the ROM tab, or `--core interp`). Such a build contains
+code derived from your copy of the game: don't share it (it has no packaging targets).
+
 If you cloned without `--recursive`, run `git submodule update --init --recursive`.
 Build requirements are the launcher's (see `external/breadbin-6502/README.md`): CMake ≥ 3.20,
 a C11/C++17 compiler, and on Linux the X11, OpenGL, PulseAudio and D-Bus development
@@ -104,6 +131,7 @@ packages.
 ```
 gamepacks/planet-x2/  game pack: game.toml, icon.png, banner.png (built into the executable)
 external/breadbin-6502/   the launcher, a git submodule pinned to a release tag
+external/breadbin-recomp/ the recompiler (only used by PLANETX2_RECOMP), pinned the same way
 tools/make_art.py     generates icon.png and banner.png (original, procedural art)
 tests/                game pack checks
 ```

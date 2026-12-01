@@ -11,7 +11,7 @@ Repo-specific rules:
   docs, and the branded build. Anything the game needs from the launcher is added to
   `breadbin-6502` as a generic, config-driven option, released, and then adopted here.
 - **The launcher is a submodule pinned to a tag** (`external/breadbin-6502`, currently
-  `v0.10.0`). Update deliberately: check out the new tag, rebuild, run the game with the
+  `v0.11.0`; breadbin-recomp at `v0.3.0`, used only by `PLANETX2_RECOMP`). Update deliberately: check out the new tag, rebuild, run the game with the
   owner's disk, then commit the submodule bump. Keep `min_launcher_version` in
   `game.toml` honest; CMake refuses older launchers.
 - **Names:** game id and executable `planet-x2`, repo `planetx2-port`.
@@ -27,8 +27,11 @@ Repo-specific rules:
   (no joystick): all joystick actions are left empty so arrows/Space type on the C64; pads
   get keys through `[input.c64_keys]`. Title: F1 start, F3 map, F5 difficulty; map load
   + unpack takes ~2000 frames. **NTSC** chosen (US game); not yet compared by the owner.
-- No recompiled build: breadbin-recomp only handles cartridge ROM so far (this game's
-  code is loaded into RAM from disk).
+- Recompiled build: `PLANETX2_RECOMP=ON -DPLANETX2_COVERAGE=<sha1>.bbcov` (off by
+  default; the map comes from `--coverage DIR`, e.g. headless `--random-input 1`; no ROM
+  argument, disk games are generated from the map alone). Verified Dec 2026: an 8000-frame
+  interpreter replay matches on `--core recomp` with identical `--checksum`, 98.8% of
+  cycles generated (map of 4522 addresses). Never commit maps or `generated/`.
 - License: AGPL-3.0, matching the launcher.
 
 Build: `cmake -S . -B build && cmake --build build && ctest --test-dir build`.
